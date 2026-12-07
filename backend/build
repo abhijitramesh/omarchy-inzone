@@ -9,17 +9,15 @@ trap 'rm -rf -- "$build_dir"' EXIT
 # HeadsetControl 4.3.0, pinned to the commit behind its release tag.
 git init -q "$build_dir/source"
 git -C "$build_dir/source" fetch --depth 1 https://github.com/Sapd/HeadsetControl.git 62e361b085d7716805a3bf524bc9cca3761e0e15
-git -C "$build_dir/source" checkout --detach 62e361b085d7716805a3bf524bc9cca3761e0e15
-if [[ "$(git -C "$build_dir/source" rev-parse HEAD)" != "62e361b085d7716805a3bf524bc9cca3761e0e15" ]]; then
-  echo "The HeadsetControl checkout did not match the release commit." >&2
+# Keep every build step conditional on the exact detached checkout.
+git -C "$build_dir/source" checkout --detach 62e361b085d7716805a3bf524bc9cca3761e0e15 &&
+  test "$(git -C "$build_dir/source" rev-parse HEAD)" = "62e361b085d7716805a3bf524bc9cca3761e0e15" &&
+  git -C "$build_dir/source" apply "$backend_dir/headsetcontrol.patch" &&
+  install -m644 "$backend_dir/inzone_panel.cpp" "$build_dir/source/cli/inzone_panel.cpp" &&
+  cmake -S "$build_dir/source" -B "$build_dir/build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release -DHEADSETCONTROL_VERSION=4.3.0-inzone &&
+  cmake --build "$build_dir/build" --target headsetcontrol --parallel 4 ||
   exit 1
-fi
-
-git -C "$build_dir/source" apply "$backend_dir/headsetcontrol.patch"
-install -m644 "$backend_dir/inzone_panel.cpp" "$build_dir/source/cli/inzone_panel.cpp"
-cmake -S "$build_dir/source" -B "$build_dir/build" -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release -DHEADSETCONTROL_VERSION=4.3.0-inzone
-cmake --build "$build_dir/build" --target headsetcontrol --parallel 4
 
 mkdir -p -- "$plugin_dir/bin"
 backend_binary="$(mktemp "$plugin_dir/bin/.headsetcontrol.XXXXXXXX")"
