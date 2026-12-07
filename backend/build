@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+backend_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+plugin_dir="$(dirname -- "$backend_dir")"
+build_dir="$(mktemp -d "${TMPDIR:-/tmp}/inzone-headsetcontrol.XXXXXXXX")"
+trap 'rm -rf -- "$build_dir"' EXIT
+
+# HeadsetControl 4.3.0, pinned to the commit behind its release tag.
+headsetcontrol_commit="62e361b085d7716805a3bf524bc9cca3761e0e15"
+git init -q "$build_dir/source"
+git -C "$build_dir/source" fetch --depth 1 https://github.com/Sapd/HeadsetControl.git "$headsetcontrol_commit"
+git -C "$build_dir/source" checkout --quiet --detach "$headsetcontrol_commit"
+
+git -C "$build_dir/source" apply "$backend_dir/headsetcontrol.patch"
+install -m644 "$backend_dir/inzone_panel.cpp" "$build_dir/source/cli/inzone_panel.cpp"
+cmake -S "$build_dir/source" -B "$build_dir/build" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DHEADSETCONTROL_VERSION=4.3.0-inzone
+cmake --build "$build_dir/build" --target headsetcontrol --parallel 4
+
+mkdir -p -- "$plugin_dir/bin"
+backend_binary="$(mktemp "$plugin_dir/bin/.headsetcontrol.XXXXXXXX")"
+trap 'rm -rf -- "$build_dir"; rm -f -- "$backend_binary"' EXIT
+install -m755 "$build_dir/build/headsetcontrol" "$backend_binary"
+mv -fT -- "$backend_binary" "$plugin_dir/bin/headsetcontrol"

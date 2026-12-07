@@ -1,0 +1,59 @@
+diff --git i/cli/CMakeLists.txt w/cli/CMakeLists.txt
+index d4d4682..dda0bbe 100644
+--- i/cli/CMakeLists.txt
++++ w/cli/CMakeLists.txt
+@@ -8,5 +8,9 @@ set(CLI_SOURCES
+     ${CMAKE_CURRENT_SOURCE_DIR}/output/output.cpp
+ )
+ 
++if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
++    list(APPEND CLI_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/inzone_panel.cpp)
++endif()
++
+ # Export to parent scope
+ set(CLI_SOURCES ${CLI_SOURCES} PARENT_SCOPE)
+diff --git i/cli/main.cpp w/cli/main.cpp
+index 8098ffc..9d8dc99 100644
+--- i/cli/main.cpp
++++ w/cli/main.cpp
+@@ -1380,8 +1380,18 @@ bool checkDeviceConnected(DiscoveredDevice& selected, const Options& opts)
+ // Main entry point
+ // ============================================================================
+ 
++#ifdef __linux__
++int inzone_panel_main(bool watch);
++#endif
++
+ int main(int argc, char* argv[])
+ {
++#ifdef __linux__
++    if (argc == 2 && std::string_view(argv[1]) == "--inzone-watch")
++        return inzone_panel_main(true);
++    if (argc == 2 && std::string_view(argv[1]) == "--inzone-status")
++        return inzone_panel_main(false);
++#endif
+ #if defined(_WIN32) && defined(__GNUC__)
+     // Disable stdout/stderr buffering for MinGW builds
+     setvbuf(stdout, nullptr, _IONBF, 0);
+diff --git i/lib/devices/protocols/sony_inzone_protocol.hpp w/lib/devices/protocols/sony_inzone_protocol.hpp
+index a6f321d..7ef2a32 100644
+--- i/lib/devices/protocols/sony_inzone_protocol.hpp
++++ w/lib/devices/protocols/sony_inzone_protocol.hpp
+@@ -364,7 +364,7 @@ protected:
+      * don't match our request.
+      */
+     Result<ParsedEvent> exchange(hid_device* device_handle, uint8_t address,
+-        uint8_t event_id, uint8_t event_type, std::span<const uint8_t> payload)
++        uint8_t event_id, uint8_t event_type, std::span<const uint8_t> payload, int read_timeout_ms = READ_TIMEOUT_MS)
+     {
+         if (payload.size() > MAX_PAYLOAD_SIZE) {
+             return DeviceError::invalidParameter(
+@@ -390,7 +390,7 @@ protected:
+ 
+         for (int attempt = 0; attempt < MAX_READ_ATTEMPTS; ++attempt) {
+             std::array<uint8_t, REPORT_SIZE> resp {};
+-            auto rd = readHIDTimeout(device_handle, resp, READ_TIMEOUT_MS);
++            auto rd = readHIDTimeout(device_handle, resp, read_timeout_ms);
+             if (!rd) {
+                 if (rd.error().code == DeviceError::Code::Timeout) {
+                     continue;

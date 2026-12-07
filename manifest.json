@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "abhijit.inzone",
+  "name": "INZONE",
+  "version": "1.0.0",
+  "author": "Abhijit",
+  "description": "Battery, hardware controls, startup settings and alerts for Sony INZONE headsets",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "INZONE",
+    "description": "Sony INZONE battery and headset controls",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  },
+  "license": "GPL-3.0-or-later"
+}
